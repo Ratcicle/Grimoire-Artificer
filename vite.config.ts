@@ -14,10 +14,21 @@ export default defineConfig(({ mode }) => {
       plugins: [react(), {
         name: 'grimoire-local-gemini',
         configureServer(server) {
-          const apiKey = env.GEMINI_API_KEY;
+          const getApiKey = () => process.env.GEMINI_API_KEY || env.GEMINI_API_KEY;
           server.middlewares.use(createGeminiMiddleware({
-            configured: Boolean(apiKey),
-            generate: request => new GoogleGenAI({ apiKey }).models.generateContent(request)
+            configured: Boolean(getApiKey()),
+            isConfigured: () => Boolean(getApiKey()),
+            generate: request => {
+              const apiKey = getApiKey();
+              return new GoogleGenAI({
+                apiKey,
+                httpOptions: {
+                  headers: {
+                    'User-Agent': 'aistudio-build',
+                  }
+                }
+              }).models.generateContent(request);
+            }
           }));
         }
       }],

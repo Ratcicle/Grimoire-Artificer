@@ -32,8 +32,7 @@ export function setAccessModeForTesting(mode: AccessMode | null): void {
 
 /** Verifica se o host AI Studio disponibiliza credencial em tempo de execução no cliente */
 export function hasHostRuntimeCredential(): boolean {
-  return typeof window !== 'undefined' && Boolean(window.aistudio) &&
-    typeof process !== 'undefined' && Boolean(process.env?.API_KEY);
+  return false;
 }
 
 /** Consulta preflight de configuração do servidor local sem consumir chamada de IA */
@@ -42,6 +41,8 @@ export async function checkServerConfigured(): Promise<boolean> {
   try {
     const response = await fetch('/api/gemini/status');
     if (!response.ok) return false;
+    const contentType = response.headers?.get?.('content-type') || '';
+    if (contentType && !contentType.includes('application/json')) return false;
     const data = await response.json();
     return data.configured === true;
   } catch {
@@ -53,7 +54,7 @@ export async function checkServerConfigured(): Promise<boolean> {
  * Resolve o estado atual da política de acesso distinguindo os 4 modos reais:
  * A. aistudio_default (AI Studio presente, sem chave pessoal selecionada)
  * B. aistudio_personal (AI Studio presente, chave pessoal selecionada e ativa)
- * C. local_server (Fora do AI Studio, servidor local com GEMINI_API_KEY configurada)
+ * C. local_server (Fora do AI Studio ou com servidor configurado para todos)
  * D. unavailable (Sem configuração verificável)
  */
 export async function resolveAccessPolicy(): Promise<AccessPolicyState> {
@@ -63,7 +64,7 @@ export async function resolveAccessPolicy(): Promise<AccessPolicyState> {
 
   // Ambiente com window.aistudio (Google AI Studio)
   if (typeof window !== 'undefined' && Boolean(window.aistudio)) {
-    const isExplicitlyDisconnected = localStorage.getItem('apiKeyDisconnected') === 'true';
+    const isExplicitlyDisconnected = typeof localStorage !== 'undefined' && localStorage.getItem('apiKeyDisconnected') === 'true';
     let hasHostKey = false;
     try {
       hasHostKey = !isExplicitlyDisconnected && (await window.aistudio!.hasSelectedApiKey());
@@ -72,22 +73,22 @@ export async function resolveAccessPolicy(): Promise<AccessPolicyState> {
     }
 
     if (hasHostKey) {
-      // O usuário selecionou sua chave pessoal no host.
-      // Verificamos se o transporte (runtime ou servidor) está funcional para ela.
-      if (hasHostRuntimeCredential()) {
-        return formatPolicy('aistudio_personal');
-      }
       const serverConfigured = await checkServerConfigured();
       if (serverConfigured) {
         return formatPolicy('aistudio_personal');
       }
-      // Se a chave foi selecionada no modal mas o transporte falhou no preflight
       return {
         mode: 'unavailable',
         label: 'Acesso indisponível',
         hasPersonalKey: false,
         reason: 'Chave selecionada no AI Studio, mas o transporte do servidor não está configurado.',
       };
+    }
+
+    // Se o servidor já está configurado no backend (full-stack), o app funciona para todos que abrem
+    const serverConfigured = await checkServerConfigured();
+    if (serverConfigured && !isExplicitlyDisconnected) {
+      return formatPolicy('local_server');
     }
 
     // Host AI Studio presente, sem chave pessoal selecionada (ou explicitamente desconectada)

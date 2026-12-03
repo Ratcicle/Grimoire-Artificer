@@ -3,6 +3,7 @@ import type { GenerateContentParameters } from '@google/genai';
 
 interface ServerGeminiOptions {
   configured: boolean;
+  isConfigured?: () => boolean;
   generate: (request: GenerateContentParameters) => Promise<any>;
 }
 
@@ -15,6 +16,7 @@ export function createGeminiMiddleware(options: ServerGeminiOptions) {
   return async (req: IncomingMessage, res: ServerResponse, next: () => void) => {
     if (!req.url?.startsWith('/api/gemini/')) return next();
     let apiAttempted = false;
+    const isReady = typeof options.isConfigured === 'function' ? options.isConfigured() : options.configured;
     const respond = (status: number, data: object) => {
       res.statusCode = status;
       res.setHeader('Content-Type', 'application/json');
@@ -23,22 +25,37 @@ export function createGeminiMiddleware(options: ServerGeminiOptions) {
 
     // Prevent another website from spending the user's locally configured key.
     if (req.headers.origin) {
+      if (req.headers.origin === 'null') {
+        return respond(403, { error: 'Origin rejected.' });
+      }
       try {
-        if (new URL(req.headers.origin).host !== req.headers.host) return respond(403, { error: 'Origin rejected.' });
+        const originUrl = new URL(req.headers.origin);
+        const originHost = originUrl.host;
+        const forwardedHost = (req.headers['x-forwarded-host'] as string)?.split(',')[0].trim();
+        const requestHost = req.headers.host;
+        const isAllowed =
+          originHost === requestHost ||
+          (forwardedHost && (originHost === forwardedHost || originHost === forwardedHost.split(':')[0])) ||
+          originUrl.hostname === 'localhost' ||
+          originUrl.hostname === '127.0.0.1';
+
+        if (!isAllowed) {
+          return respond(403, { error: 'Origin rejected.' });
+        }
       } catch {
         return respond(403, { error: 'Origin rejected.' });
       }
     }
 
     if (req.url === '/api/gemini/status' && req.method === 'GET') {
-      return respond(200, { configured: options.configured });
+      return respond(200, { configured: isReady });
     }
 
     if (req.url !== '/api/gemini/generate' || req.method !== 'POST') {
       return respond(404, { error: 'Not found.' });
     }
 
-    if (!options.configured) {
+    if (!isReady) {
       return respond(503, { error: 'GEMINI_API_KEY is not configured on the local server.' });
     }
 

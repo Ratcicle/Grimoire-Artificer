@@ -2,5 +2,7 @@
   "name": "Grimoire Artificer",
   "description": "A fantasy TCG card art generator powered by Nano Banana 2.1. Craft unique illustrations for Monster, Spell, and Trap cards.",
   "requestFramePermissions": [],
-  "majorCapabilities": []
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }

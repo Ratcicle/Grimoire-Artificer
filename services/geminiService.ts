@@ -698,46 +698,34 @@ export const extractUsageFromError = (error: any) => {
   return undefined;
 };
 
-declare global {
-  interface Window {
-    aistudio?: {
-      hasSelectedApiKey: () => Promise<boolean>;
-      openSelectKey: () => Promise<void>;
-      clearSelectedApiKey?: () => Promise<void>;
-    };
-  }
-}
-
 export const checkApiKey = async (): Promise<boolean> => {
-  if (localStorage.getItem("apiKeyDisconnected") === "true") {
+  if (typeof localStorage !== 'undefined' && localStorage.getItem("apiKeyDisconnected") === "true") {
     return false;
   }
-  if (typeof window !== 'undefined' && window.aistudio) {
-    if (!await window.aistudio.hasSelectedApiKey()) return false;
-    if (hasHostRuntimeCredential()) return true;
+  try {
+    const response = await fetch("/api/gemini/status");
+    if (!response.ok) return false;
+    const contentType = response.headers?.get?.('content-type') || '';
+    if (contentType && !contentType.includes('application/json')) return false;
+    return (await response.json()).configured === true;
+  } catch {
+    return false;
   }
-  try { const response = await fetch("/api/gemini/status"); return response.ok && (await response.json()).configured === true; } catch { return false; }
 };
 
 export const promptApiKeySelection = async (): Promise<void> => {
-  localStorage.removeItem("apiKeyDisconnected");
-  if (typeof window !== 'undefined' && window.aistudio) {
-    await window.aistudio.openSelectKey();
-    if (await checkApiKey()) return;
-    throw new Error('A chave foi selecionada no AI Studio, mas o transporte do host não está disponível. Configure o endpoint no servidor do host.');
+  if (typeof localStorage !== 'undefined') {
+    localStorage.removeItem("apiKeyDisconnected");
   }
-  if (!await checkApiKey()) throw new Error("Sem configuração local. Configure GEMINI_API_KEY somente no servidor ou use o AI Studio.");
+  if (await checkApiKey()) return;
+  throw new Error("Chave do Gemini não configurada no servidor. Verifique o painel Settings > Secrets.");
 };
 
 export const disconnectApiKey = async (): Promise<void> => {
-  localStorage.setItem("apiKeyDisconnected", "true");
-  // Try to call clearSelectedApiKey if it exists, otherwise just clear local storage
-  if (typeof window !== 'undefined' && window.aistudio && 'clearSelectedApiKey' in window.aistudio) {
-    try {
-      await (window.aistudio as any).clearSelectedApiKey();
-    } catch(e) {}
+  if (typeof localStorage !== 'undefined') {
+    localStorage.setItem("apiKeyDisconnected", "true");
+    localStorage.removeItem("apiKeyConnected");
   }
-  localStorage.removeItem("apiKeyConnected");
   return;
 };
 

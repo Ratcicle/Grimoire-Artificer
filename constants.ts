@@ -58,7 +58,7 @@ export const ARCHETYPE_STYLE_SUMMARIES: Record<Exclude<Archetype, Archetype.Gene
   [Archetype.LuminarchKnights]: 'high-key divine light, pale polished surfaces, thin elegant lines, smooth clean gradients',
   [Archetype.Arcanists]: 'academic elegance, heavy drapery, precise geometric ornament, soft shading, minimal backgrounds',
   [Archetype.ShadowHeart]: 'gothic dark comic-cover look, very high contrast, deep reds and magentas against black, apocalyptic skies',
-  [Archetype.ExtremeDragons]: 'imposing boss presentation, near-symmetrical iconic silhouette, majestic high-fantasy anime finish',
+  [Archetype.ExtremeDragons]: 'imposing boss presentation, iconic silhouette, majestic high-fantasy anime finish',
   [Archetype.ZodiacTalismans]: 'flat calligraphic brush strokes, minimal emblem-like design, solid color, no micro-detail',
   [Archetype.Miragebound]: 'warm sun-bleached light, glassy refraction, translucent layers, slender elegant forms, haze',
   [Archetype.Bloomrot]: 'damp organic dark fantasy, mottled tactile surfaces, moody forest light, small bioluminescent accents',

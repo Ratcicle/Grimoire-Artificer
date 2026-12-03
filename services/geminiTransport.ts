@@ -4,7 +4,7 @@ import { AccessMode, hasHostRuntimeCredential } from './accessPolicy';
 export { hasHostRuntimeCredential };
 
 export function createGeminiClient(onRequest?: (attempted?: boolean) => void, accessMode?: AccessMode) {
-  if (typeof window === 'undefined' || hasHostRuntimeCredential()) {
+  if (typeof window === 'undefined') {
     const client = new GoogleGenAI({ apiKey: typeof process !== 'undefined' ? process.env.API_KEY : undefined });
     return {
       models: {
@@ -39,7 +39,24 @@ export function createGeminiClient(onRequest?: (attempted?: boolean) => void, ac
           body,
           ...(abortSignal ? { signal: abortSignal } : {})
         });
-        const data = await response.json();
+        let data: any;
+        try {
+          data = await response.json();
+        } catch (parseError) {
+          if (!response.ok) {
+            const rawText = await response.text().catch(() => '');
+            onRequest?.(false);
+            throw Object.assign(new Error(
+              response.status === 403 ? 'Origem ou permissão rejeitada pelo servidor.' :
+              response.status === 502 || response.status === 503 || response.status === 504 ? 'Servidor Gemini indisponível no momento. Tente novamente.' :
+              `Gemini server request failed with status ${response.status}.`
+            ), {
+              status: response.status,
+              rawResponseText: rawText.slice(0, 500)
+            });
+          }
+          throw parseError;
+        }
         if (data.apiAttempted === false) onRequest?.(false);
         if (!response.ok) {
           throw Object.assign(new Error(data.detail ? `${data.error} ${data.detail}` : data.error || 'Gemini server request failed.'), {
